@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Расписание">
+<meta name="theme-color" content="#0B3D2E">
+<title>Расписание</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #1B1B1F;
+    min-height: 100%;
+    min-height: 100dvh;
+    background: linear-gradient(180deg, #0B3D2E 0%, #14532D 55%, #0A2A20 100%);
+    background-attachment: fixed;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+  #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+  #app {
+    position: relative; z-index: 1;
+    max-width: 560px; margin: 0 auto;
+    min-height: 100dvh;
+    padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
+  }
+  h1.app-title { color: #fff; font-size: 28px; font-weight: 800; margin: 8px 0 20px; letter-spacing: -0.3px; }
+  .card { background: #E7E0EC; border-radius: 16px; }
+  .menu-btn {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; border: 0; cursor: pointer; text-align: left;
+    padding: 20px 20px; margin-bottom: 12px;
+    background: #E8DEF8; color: #1D192B;
+    font-size: 20px; font-weight: 800; font-family: inherit;
+    border-radius: 16px;
+    transition: transform .06s ease, filter .12s ease;
+  }
+  .menu-btn:active { transform: scale(.985); filter: brightness(.96); }
+  .menu-btn .arrow { font-size: 26px; font-weight: 400; opacity: .8; }
+  .topbar { display: flex; align-items: center; gap: 4px; padding: 6px 0 10px; }
+  .back-btn {
+    background: none; border: 0; color: #fff; font-family: inherit;
+    font-size: 16px; font-weight: 600; padding: 12px 12px; cursor: pointer;
+    border-radius: 12px; white-space: nowrap;
+  }
+  .back-btn:active { background: rgba(255,255,255,.14); }
+  .topbar .title { color: #fff; font-size: 20px; font-weight: 800; flex: 1; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fav-btn {
+    background: none; border: 0; color: #fff; font-family: inherit;
+    font-size: 15px; font-weight: 600; padding: 12px 10px; cursor: pointer;
+    border-radius: 12px; white-space: nowrap;
+  }
+  .fav-btn:active { background: rgba(255,255,255,.14); }
+  .group-row {
+    display: flex; align-items: center; gap: 10px;
+    background: #E7E0EC; border-radius: 12px;
+    padding: 16px 16px; margin-bottom: 8px; cursor: pointer;
+    transition: transform .06s ease, filter .12s ease;
+  }
+  .group-row:active { transform: scale(.985); filter: brightness(.96); }
+  .group-row .name { flex: 1; font-size: 17px; }
+  .group-row .star { color: #4F5B92; font-size: 17px; }
+  .group-row .chev { color: #49454F; font-size: 22px; line-height: 1; }
+  .empty { color: rgba(255,255,255,.75); font-size: 16px; padding: 8px 2px; }
+  .msg-white { color: #fff; font-size: 16px; padding: 6px 2px; }
+  .msg-error { color: #FFB4AB; font-size: 15px; padding: 6px 2px; }
+  .retry-btn {
+    display: inline-block; margin: 8px 0 4px; border: 0; cursor: pointer;
+    background: #E8DEF8; color: #1D192B; font-size: 16px; font-weight: 700;
+    padding: 12px 18px; border-radius: 12px; font-family: inherit;
+  }
+  .retry-btn:active { filter: brightness(.95); }
+  .day-card {
+    background: #E7E0EC; border-radius: 16px;
+    padding: 16px; margin-bottom: 12px;
+  }
+  .day-title { color: #4F5B92; font-size: 17px; font-weight: 800; margin-bottom: 8px; }
+  .lesson { display: flex; align-items: flex-start; gap: 12px; padding: 4px 0; }
+  .num {
+    flex: none; width: 28px; height: 28px; border-radius: 50%;
+    background: #4F5B92; color: #fff; font-size: 13px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; margin-top: 1px;
+  }
+  .subject { font-size: 17px; line-height: 1.3; color: #1B1B1F; }
+  .details { font-size: 13px; color: #49454F; margin-top: 2px; }
+  .hint { color: rgba(255,255,255,.55); font-size: 12px; text-align: center; margin-top: 28px; }
+  button { font-family: inherit; }
+  @media (prefers-reduced-motion: reduce) { #snow { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div id="app"></div>
+<script>
+(function () {
+  "use strict";
+
+  var SHEET_ID = "1X6YF54l1rgP7MFfkTa1b_L6f4f3aWuADZwF8wwTWKK4";
+  var SHEET_GID = "2049594759";
+  var JSONP_URL = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/gviz/tq?tqx=out:json&gid=" + SHEET_GID;
+  var CSV_URL = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/export?format=csv&gid=" + SHEET_GID;
+
+  var GROUPS = ["АВМ-112","ДОУ-104","ОСД-136","ПКП-123","СВП-113","СЗС-134",
+                "СРС-113","СРС-114","ТИС-101","ТИС-102","ТМС-104","ТМС-105",
+                "ТОС-105","ЭМР-111","ЭМР-112"];
+  var FAV_KEY = "timetable_favorites";
+  var CACHE_KEY = "timetable_cached_grid";
+
+  var state = { screen: "main", group: "", favorites: loadFavorites() };
+  var scheduleCache = null;
+  var loadToken = 0;
+
+  function loadFavorites() {
+    try {
+      var raw = localStorage.getItem(FAV_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function saveFavorites(list) {
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function loadCachedGrid() {
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var grid = JSON.parse(raw);
+      return Array.isArray(grid) && grid.length > 1 ? grid : null;
+    } catch (e) { return null; }
+  }
+  function saveCachedGrid(grid) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(grid)); } catch (e) {}
+  }
+
+  function parseCsv(text) {
+    var s = text.replace(/^\uFEFF/, "");
+    var rows = [];
+    var row = [];
+    var cur = "";
+    var inQuotes = false;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (inQuotes) {
+        if (ch === '"') {
+          if (s.charAt(i + 1) === '"') { cur += '"'; i++; }
+          else inQuotes = false;
+        } else {
+          cur += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(cur);
+        cur = "";
+      } else if (ch === '\n') {
+        row.push(cur);
+        rows.push(row);
+        row = [];
+        cur = "";
+      } else if (ch !== '\r') {
+        cur += ch;
+      }
+    }
+    row.push(cur);
+    rows.push(row);
+    return rows;
+  }
+
+  function normalizeGroupLabel(label) {
+    var t = String(label == null ? "" : label).trim();
+    if (!t) return "";
+    for (var i = 0; i < GROUPS.length; i++) {
+      var g = GROUPS[i];
+      if (t === g) return g;
+      if (t.length > g.length && t.slice(-g.length - 1) === " " + g) return g;
+    }
+    return t;
+  }
+
+  function gvizToGrid(response) {
+    var table = response && response.table;
+    if (!table) return [];
+    var cols = table.cols || [];
+    var srcRows = table.rows || [];
+    var grid = [];
+    var header = [];
+    for (var c = 0; c < cols.length; c++) header.push(normalizeGroupLabel(cols[c].label));
+    grid.push([]);
+    grid.push(header);
+    for (var r = 0; r < srcRows.length; r++) {
+      var cells = (srcRows[r] && srcRows[r].c) || [];
+      var line = [];
+      for (var k = 0; k < cols.length; k++) {
+        var cell = cells[k];
+        if (!cell) { line.push(""); continue; }
+        var val = "";
+        if (cell.f !== undefined && cell.f !== null && String(cell.f) !== "") val = String(cell.f);
+        else if (cell.v !== undefined && cell.v !== null) val = String(cell.v);
+        line.push(val);
+      }
+      grid.push(line);
+    }
+    return grid;
+  }
+
+  function parseGrid(rows, group) {
+    if (!rows || rows.length < 3) return [];
+    var header = rows[1] || [];
+    var groupCol = -1;
+    for (var c = 0; c < header.length; c++) {
+      if (String(header[c]).trim() === group) { groupCol = c; break; }
+    }
+    if (groupCol < 0) return [];
+
+    var days = [];
+    var dayIndex = {};
+    var currentDay = "";
+
+    for (var r = 2; r < rows.length; r++) {
+      var row = rows[r];
+      if (!row || row.length <= groupCol) continue;
+
+      if (String(row[0]).trim() !== "") currentDay = String(row[0]).trim();
+
+      var numRaw = row.length > 1 ? String(row[1]).trim() : "";
+      var number = parseInt(numRaw, 10);
+      if (isNaN(number)) continue;
+
+      var subject = String(row[groupCol]).trim();
+      if (subject === "") continue;
+
+      var cabinet = (row.length > groupCol + 3 && row[groupCol + 3] != null) ? String(row[groupCol + 3]).trim() : "";
+      var nextRow = rows[r + 1];
+      var teacher = (nextRow && nextRow.length > groupCol && nextRow[groupCol] != null) ? String(nextRow[groupCol]).trim() : "";
+
+      if (!(currentDay in dayIndex)) {
+        dayIndex[currentDay] = days.length;
+        days.push({ day: currentDay, lessons: [] });
+      }
+      days[dayIndex[currentDay]].lessons.push({
+        number: number, subject: subject, cabinet: cabinet, teacher: teacher
+      });
+    }
+    if (currentDay !== "" && !(currentDay in dayIndex)) {
+      dayIndex[currentDay] = days.length;
+      days.push({ day: currentDay, lessons: [] });
+    }
+    return days;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"]/g, function (ch) {
+      return ch === "&" ? "&amp;" : ch === "<" ? "&lt;" : ch === ">" ? "&gt;" : "&quot;";
+    });
+  }
+
+  function go(screen, group) {
+    state.screen = screen;
+    if (typeof group === "string") state.group = group;
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function toggleFavorite(group) {
+    var idx = state.favorites.indexOf(group);
+    if (idx >= 0) state.favorites.splice(idx, 1);
+    else state.favorites.push(group);
+    saveFavorites(state.favorites);
+    render();
+  }
+
+  function render() {
+    var app = document.getElementById("app");
+    if (state.screen === "main") {
+      app.innerHTML = renderMain();
+    } else if (state.screen === "groups" || state.screen === "favorites") {
+      app.innerHTML = renderGroupPicker();
+    } else {
+      app.innerHTML = renderSchedule();
+    }
+  }
+
+  function renderMain() {
+    var html = '<h1 class="app-title">Расписание</h1>';
+    if (state.favorites.length > 0) {
+      html += '<button class="menu-btn" data-action="favorites"><span>★  Избранное</span><span class="arrow">›</span></button>';
+    }
+    html += '<button class="menu-btn" data-action="groups"><span>Группы</span><span class="arrow">›</span></button>';
+    html += '<div class="hint">Расписание обновляется автоматически из таблицы техникума</div>';
+    return html;
+  }
+
+  function renderGroupPicker() {
+    var isFav = state.screen === "favorites";
+    var title = isFav ? "Избранное" : "Группы";
+    var list = isFav ? GROUPS.filter(function (g) { return state.favorites.indexOf(g) >= 0; }) : GROUPS;
+
+    var html = '<div class="topbar"><button class="back-btn" data-action="back">← Назад</button><div class="title">' + escapeHtml(title) + '</div></div>';
+    if (list.length === 0) html += '<div class="empty">Здесь пока пусто</div>';
+    list.forEach(function (name) {
+      var star = state.favorites.indexOf(name) >= 0 ? '<span class="star">★</span>' : '';
+      html += '<div class="group-row" data-group="' + escapeHtml(name) + '"><span class="name">' + escapeHtml(name) + '</span>' + star + '<span class="chev">›</span></div>';
+    });
+    return html;
+  }
+
+  function renderSchedule() {
+    var group = state.group;
+    var isFav = state.favorites.indexOf(group) >= 0;
+    var html = '<div class="topbar">' +
+      '<button class="back-btn" data-action="back">← Назад</button>' +
+      '<div class="title">' + escapeHtml(group) + '</div>' +
+      '<button class="fav-btn" data-action="toggle-fav">' + (isFav ? "★ В избранном" : "☆ В избранное") + '</button>' +
+      '</div>';
+
+    var s = scheduleCache || { loading: true, error: "", days: [] };
+    if (s.error) html += '<div class="msg-error">' + escapeHtml(s.error) + '</div>';
+    if (s.canRetry) html += '<button class="retry-btn" data-action="retry">Повторить</button>';
+    if (s.loading && s.days.length === 0) html += '<div class="msg-white">Загрузка…</div>';
+
+    s.days.forEach(function (d) {
+      var dayTitle = d.day.charAt(0).toUpperCase() + d.day.slice(1);
+      html += '<div class="day-card"><div class="day-title">' + escapeHtml(dayTitle) + '</div>';
+      d.lessons.forEach(function (l) {
+        var details = [l.cabinet, l.teacher].filter(function (x) { return x !== ""; }).join(" · ");
+        html += '<div class="lesson"><div class="num">' + l.number + '</div><div>' +
+          '<div class="subject">' + escapeHtml(l.subject) + '</div>' +
+          (details ? '<div class="details">' + escapeHtml(details) + '</div>' : '') +
+          '</div></div>';
+      });
+      html += '</div>';
+    });
+    if (!s.loading && !s.error && s.days.length === 0) {
+      html += '<div class="msg-white">На эту группу расписание не найдено</div>';
+    }
+    return html;
+  }
+
+  function loadGvizJsonp(timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement("script");
+      var timer = null;
+      var finished = false;
+      var root = window.google = window.google || {};
+      root.visualization = root.visualization || {};
+      root.visualization.Query = root.visualization.Query || {};
+      root.visualization.Query.setResponse = function (response) {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        if (response && response.status === "error") reject(new Error("ошибка таблицы"));
+        else resolve(response);
+      };
+      function cleanup() {
+        clearTimeout(timer);
+        if (script.parentNode) script.parentNode.removeChild(script);
+      }
+      script.onerror = function () {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        reject(new Error("нет ответа от Google"));
+      };
+      timer = setTimeout(function () {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        reject(new Error("превышено время ожидания"));
+      }, timeoutMs || 20000);
+      script.src = JSONP_URL;
+      document.head.appendChild(script);
+    });
+  }
+
+  function loadCsvViaFetch(timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timer = setTimeout(function () {
+        if (controller) controller.abort();
+        reject(new Error("превышено время ожидания"));
+      }, timeoutMs || 20000);
+      fetch(CSV_URL, { signal: controller ? controller.signal : undefined, cache: "no-store" })
+        .then(function (resp) {
+          if (!resp.ok) throw new Error("HTTP " + resp.status);
+          return resp.text();
+        })
+        .then(function (text) {
+          clearTimeout(timer);
+          resolve(parseCsv(text));
+        })
+        .catch(function (err) {
+          clearTimeout(timer);
+          reject(err);
+        });
+    });
+  }
+
+  function loadGrid() {
+    return loadGvizJsonp(20000)
+      .then(function (response) {
+        var grid = gvizToGrid(response);
+        if (grid.length < 3) throw new Error("пустая таблица");
+        return grid;
+      })
+      .catch(function (e1) {
+        return loadCsvViaFetch(20000).catch(function (e2) {
+          var m1 = e1 && e1.message ? e1.message : String(e1);
+          var m2 = e2 && e2.message ? e2.message : String(e2);
+          throw new Error(m1 + " / " + m2);
+        });
+      });
+  }
+
+  function loadSchedule(group) {
+    var token = ++loadToken;
+    scheduleCache = { loading: true, error: "", days: [] };
+    render();
+
+    var cached = loadCachedGrid();
+    if (cached) {
+      scheduleCache = { loading: false, error: "", days: parseGrid(cached, group) };
+      render();
+    }
+
+    loadGrid().then(function (grid) {
+      saveCachedGrid(grid);
+      if (token !== loadToken) return;
+      if (state.screen === "schedule" && state.group === group) {
+        scheduleCache = { loading: false, error: "", days: parseGrid(grid, group) };
+        render();
+      }
+    }).catch(function (err) {
+      if (token !== loadToken) return;
+      if (state.screen === "schedule" && state.group === group) {
+        if (cached) {
+          scheduleCache = { loading: false, error: "", days: parseGrid(cached, group) };
+        } else {
+          scheduleCache = {
+            loading: false,
+            error: "Не удалось загрузить расписание (" + (err && err.message ? err.message : String(err)) + "). Проверьте интернет и нажмите «Повторить».",
+            days: [],
+            canRetry: true
+          };
+        }
+        render();
+      }
+    });
+  }
+
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest ? e.target.closest("[data-action], [data-group]") : null;
+    if (!el) return;
+
+    var action = el.getAttribute("data-action");
+    if (action === "groups") { go("groups"); return; }
+    if (action === "favorites") { go("favorites"); return; }
+    if (action === "back") { go("main"); return; }
+    if (action === "toggle-fav") { toggleFavorite(state.group); return; }
+    if (action === "retry") { loadSchedule(state.group); return; }
+
+    var group = el.getAttribute("data-group");
+    if (group) {
+      state.group = group;
+      state.screen = "schedule";
+      loadSchedule(group);
+    }
+  });
+
+  function startSnow() {
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) return;
+
+    var canvas = document.getElementById("snow");
+    var ctx = canvas.getContext("2d");
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = 0, h = 0;
+    var flakes = [];
+    var bulbColors = ["#FFD54F", "#FF8A80", "#80D8FF", "#B9F6CA", "#FFF59D"];
+
+    function resize() {
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = w + "px";
+      canvas.style.height = h + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildFlakes();
+    }
+
+    function buildFlakes() {
+      flakes = [];
+      var count = Math.max(28, Math.floor(w * h / 22000));
+      for (var i = 0; i < count; i++) {
+        var seed = i * 7919 + 31;
+        flakes.push({
+          x: ((seed * 13) % 1000) / 1000 * w,
+          phase: ((seed * 29) % 1000) / 1000,
+          speed: 0.6 + (seed % 5) * 0.12,
+          radius: 1.6 + (seed % 4) * 0.75,
+          sway: 8 + (seed % 3) * 5,
+          swayFreq: 0.4 + (seed % 3) * 0.25,
+          star: i % 3 === 0,
+          rotation: (seed % 360) * Math.PI / 180
+        });
+      }
+    }
+
+    function draw(now) {
+      var t = now / 1000;
+      ctx.clearRect(0, 0, w, h);
+
+      // гирлянда
+      var bulbs = 14;
+      for (var b = 0; b < bulbs; b++) {
+        var bx = w * (b + 0.5) / bulbs;
+        var by = 22 + Math.sin(b * 0.9) * 7;
+        ctx.beginPath();
+        ctx.fillStyle = bulbColors[b % bulbColors.length];
+        ctx.arc(bx, by, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // снежинки
+      for (var i = 0; i < flakes.length; i++) {
+        var f = flakes[i];
+        var yFrac = (f.phase + t * f.speed * 0.06) % 1;
+        var x = f.x + Math.sin(t * f.swayFreq + i) * f.sway;
+        var y = yFrac * h;
+
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.arc(x, y, f.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (f.star) {
+          var ray = f.radius * 2.3;
+          ctx.strokeStyle = "rgba(255,255,255,0.78)";
+          ctx.lineWidth = 1.4;
+          for (var k = 0; k < 3; k++) {
+            var a = f.rotation + k * Math.PI / 3;
+            var dx = Math.cos(a) * ray;
+            var dy = Math.sin(a) * ray;
+            ctx.beginPath();
+            ctx.moveTo(x - dx, y - dy);
+            ctx.lineTo(x + dx, y + dy);
+            ctx.stroke();
+          }
+        }
+      }
+      requestAnimationFrame(draw);
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+    requestAnimationFrame(draw);
+  }
+
+  render();
+  startSnow();
+})();
+</script>
+</body>
+</html>
