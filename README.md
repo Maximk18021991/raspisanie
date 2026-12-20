@@ -1,7 +1,11 @@
 # Расписание
 
-Веб-версия расписания занятий техникума.
+Веб-версия расписания занятий техникума: https://maximk18021991.github.io/raspisanie/
 
-Страница расписания: https://maximk18021991.github.io/raspisanie/
+## Скачать приложение для Android
 
-Расписание загружается из Google Таблицы техникума и обновляется автоматически.
+[Скачать APK (raspisanie-1.0.apk)](https://github.com/Maximk18021991/raspisanie/releases/latest/download/raspisanie-1.0.apk)
+
+После скачивания откройте файл на телефоне и разрешите установку из неизвестных источников.
+
+Все версии: https://github.com/Maximk18021991/raspisanie/releases
