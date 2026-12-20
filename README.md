@@ -4,7 +4,7 @@
 
 ## Скачать приложение для Android
 
-[Скачать APK (raspisanie-1.0.apk)](https://github.com/Maximk18021991/raspisanie/releases/latest/download/raspisanie-1.0.apk)
+[Скачать APK (raspisanie-1.1.apk)](https://github.com/Maximk18021991/raspisanie/releases/latest/download/raspisanie-1.1.apk)
 
 После скачивания откройте файл на телефоне и разрешите установку из неизвестных источников.
 
